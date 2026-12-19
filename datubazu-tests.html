@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Datubāzu projektēšana: tests</title>
-<meta name="claude:search" content="Interaktīvs 10 jautājumu tests latviešu valodā par datubāzu projektēšanu: atslēgas, normalizācija, SQL, JOIN, SQL injekcija un SQLite. Pēc katras atbildes parādās paskaidrojums, beigās rezultāts. Gaišs un tumšs izskats. Līdzīgs mācību kvizam vai pašpārbaudei.">
+<meta name="claude:search" content="Interaktīvs 10 jautājumu tests latviešu valodā par datubāzu projektēšanu: atslēgas, normalizācija, SQL, JOIN, SQL injekcija un SQLite. Pēc katras atbildes parādās paskaidrojums, nepareizi atbildētie jautājumi tiek atkārtoti, beigās rezultāts. Gaišs un tumšs izskats. Līdzīgs mācību kvizam vai pašpārbaudei.">
 <style>
 :root{--bg:#F6F8FA;--card:#fff;--ink:#14212B;--mute:#5A6B78;--line:#D5DDE3;--acc:#1D5FA8;--acc-ink:#fff;--ok:#1E7A4C;--okbg:#E3F3EA;--bad:#B3392F;--badbg:#FAE7E4;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181F;--card:#18232C;--ink:#E6EDF2;--mute:#9AAAB6;--line:#2C3B47;--acc:#6FA8E8;--acc-ink:#0B1319;--ok:#5FCB92;--okbg:#17352A;--bad:#F08A80;--badbg:#3A1F1C;color-scheme:dark}}
@@ -37,7 +37,7 @@ h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
 <body>
 <main>
 <h1>Datubāzu projektēšana</h1>
-<p class="sub">10 jautājumi par atslēgām, normalizāciju, SQL un Python darbu ar datubāzēm.</p>
+<p class="sub">10 jautājumi par atslēgām, normalizāciju, SQL un Python darbu ar datubāzēm. Nepareizi atbildētos jautājumus pajautāsim vēlreiz.</p>
 <div class="bar"><i id="bar"></i></div>
 <div class="cnt" id="cnt"></div>
 <section id="box"></section>
@@ -56,12 +56,15 @@ var D=[
 ["Kas jāizdara SQLite, lai ārējās atslēgas patiešām tiktu pārbaudītas?","Katrā savienojumā izpildīt PRAGMA foreign_keys = ON","Vienreiz izveidot datubāzes failu ar paplašinājumu .db","Pievienot vārdu STRICT katras tabulas CREATE TABLE beigās","Pārslēgties uz MySQL, jo SQLite ārējās atslēgas neatbalsta","SQLite pēc noklusējuma ārējo atslēgu pārbaudi neveic. PRAGMA foreign_keys = ON jāizpilda katram savienojumam, citādi FK ierobežojumi nedarbosies."]
 ];
 var box=document.getElementById("box"),bar=document.getElementById("bar"),cnt=document.getElementById("cnt");
-var i=0,score=0;
+var queue=[],cur=0,score=0,mastered=0,first={};
+function reset(){queue=[];for(var n=0;n<D.length;n++)queue.push(n);score=0;mastered=0;first={}}
+reset();
 function shuffle(a){for(var j=a.length-1;j>0;j--){var k=Math.floor(Math.random()*(j+1)),t=a[j];a[j]=a[k];a[k]=t}return a}
 function show(){
-  var d=D[i];
-  bar.style.width=(i/D.length*100)+"%";
-  cnt.textContent="Jautājums "+(i+1)+" no "+D.length;
+  cur=queue[0];
+  var d=D[cur];
+  bar.style.width=(mastered/D.length*100)+"%";
+  cnt.textContent="Apgūti "+mastered+" no "+D.length+(first[cur]!==undefined?". Šis jautājums tiek atkārtots.":"");
   box.innerHTML="";
   var q=document.createElement("div");q.className="q";
   var h=document.createElement("h2");h.textContent=d[0];q.appendChild(h);
@@ -76,8 +79,10 @@ function show(){
   box.appendChild(q);
 }
 function answer(q,btn,n,extra){
-  var d=D[i],right=(n===1);
-  if(right)score++;
+  var d=D[cur],right=(n===1);
+  if(first[cur]===undefined){first[cur]=right;if(right)score++}
+  queue.shift();
+  if(right)mastered++;else queue.splice(Math.min(3,queue.length),0,cur);
   var all=q.querySelectorAll(".opt");
   for(var k=0;k<all.length;k++){
     all[k].disabled=true;
@@ -85,20 +90,20 @@ function answer(q,btn,n,extra){
   }
   if(!right)btn.classList.add("bad");
   var w=document.createElement("div");w.className="why";
-  var t=document.createElement("b");t.textContent=right?"Pareizi!":"Nepareizi.";
+  var t=document.createElement("b");t.textContent=right?"Pareizi!":"Nepareizi. Šis jautājums parādīsies vēlreiz.";
   w.appendChild(t);w.appendChild(document.createTextNode(d[5]));
   extra.appendChild(w);
   var nb=document.createElement("button");nb.className="btn";
-  nb.textContent=(i===D.length-1)?"Skatīt rezultātu":"Nākamais jautājums";
-  nb.onclick=function(){i++;if(i<D.length)show();else finish()};
+  nb.textContent=queue.length?"Nākamais jautājums":"Skatīt rezultātu";
+  nb.onclick=function(){if(queue.length)show();else finish()};
   extra.appendChild(nb);nb.focus();
 }
 function finish(){
   bar.style.width="100%";cnt.textContent="Tests pabeigts";
   var p=Math.round(score/D.length*100);
   var msg=p>=80?"Lielisks rezultāts.":p>=50?"Labi, bet pārskati kļūdainās tēmas.":"Vērts pārlasīt materiālu un mēģināt vēlreiz.";
-  box.innerHTML='<div class="q res"><div class="score">'+score+' / '+D.length+'</div><p>'+msg+'</p><button class="btn" id="again">Sākt no jauna</button></div>';
-  document.getElementById("again").onclick=function(){i=0;score=0;show()};
+  box.innerHTML='<div class="q res"><div class="score">'+score+' / '+D.length+'</div><p>Pareizi no pirmās reizes. Visi jautājumi galu galā apgūti.</p><p>'+msg+'</p><button class="btn" id="again">Sākt no jauna</button></div>';
+  document.getElementById("again").onclick=function(){reset();show()};
 }
 show();
 </script>
